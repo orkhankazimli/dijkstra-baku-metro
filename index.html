@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra’s Shortest Path · Orkhan Kazimli</title>
+<link rel="stylesheet" href="style.css">
+<script src="script.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="#top">◉ &nbsp; Route Lab</a><nav aria-label="Sections"><a href="#idea">The idea</a><a href="#lab">Simulator</a><a href="#python">Python</a><a href="#analysis">Analysis</a><a href="#quiz">Quiz</a></nav></div></header>
+<main id="top">
+<section class="hero">
+<div class="eyebrow">DATA STRUCTURES &amp; ALGORITHMS / ORKHAN KAZIMLI</div>
+<h1>Dijkstra’s<br><em>shortest path.</em></h1>
+<p>How do you find the fastest route across a city when every connection has a different travel time?</p>
+<a class="button" href="#lab">Try the route simulator</a>
+</section>
+<section id="idea">
+<div class="eyebrow">THE PROBLEM &amp; THE IDEA</div>
+<h2>Count minutes, not stops</h2>
+<p>Imagine you’re meeting a friend at Qara Qarayev. To estimate the trip, add the minutes between the stations along your route. In a network with alternate routes, the quickest trip may have more stops. In a <strong>weighted graph</strong>, stations are vertices, connections are edges, and each edge has a cost. Dijkstra’s algorithm finds a route with the smallest total cost from a chosen start.</p>
+<div class="cards"><article><h3>Set up estimates</h3><p>Give the start a distance of 0 and every other station ∞. Put the start in a min-priority queue.</p></article><article><h3>Pick the closest</h3><p>Remove the entry with the smallest distance. Skip outdated entries. With nonnegative weights, the first current entry for a station makes its distance final.</p></article><article><h3>Relax each edge</h3><p>Add the edge weight to the current distance. If the sum improves a neighbor’s estimate, save the new distance and predecessor, then push a fresh queue entry.</p></article></div>
+<p class="note">Why the greedy choice works: a route through a station still waiting in the queue starts with a distance at least as large as the current minimum. Nonnegative edges can only keep or increase that cost.</p>
+</section>
+<section id="lab">
+<div class="eyebrow">WORKED EXAMPLE &amp; INTERACTIVE SIMULATOR</div>
+<h2>Explore the Baku Metro</h2>
+<p>Start with İçərişəhər → Qara Qarayev and use <strong>Next</strong> to see every queue pop and edge check. Then choose a different pair. This 10-station excerpt follows the station order and connections shown on the supplied Baku Metro map. The example uses illustrative ride times of 3–5 minutes per connection. Waiting time is excluded.</p>
+<div class="lab">
+<div class="controls"><label>Start station<select id="start"></select></label><label>End station<select id="end"></select></label><button id="reset">Reset example</button></div>
+<div class="lab-grid">
+<div class="map"><svg id="map" viewBox="0 0 880 467" role="img" aria-label="Weighted graph of ten connected Baku Metro stations"></svg><div class="legend"><span>● Current</span><span>● Finalized</span><span>● Shortest route</span></div></div>
+<div class="step"><div id="progress" class="eyebrow"></div><div aria-live="polite"><h3 id="event"></h3><p id="detail"></p></div><p class="queue"><strong>Queue · smallest first</strong><br><span id="queue"></span></p><div class="buttons"><button id="prev">Previous</button><button id="next" class="primary">Next</button><button id="finish">Show result</button></div></div>
+</div>
+<div class="table-wrap"><table><caption>Current distance estimates</caption><thead><tr><th>Station</th><th>Distance</th><th>Predecessor</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+</section>
+<section id="python">
+<div class="eyebrow">IMPLEMENTATION</div><h2>Run it in Python</h2>
+<p>The Python version uses <code>heapq</code>, rejects negative edge weights, and follows predecessors backwards to recover the route. The simulator traces the same algorithm in JavaScript.</p>
+<div class="codebar"><strong>dijkstra.py</strong><a href="dijkstra.py" download>Download Python</a></div>
+<pre><code># AI-assisted reference implementation. Review and explain each line before presentation.
+from heapq import heappop, heappush
+from itertools import count
+from math import inf, isfinite
+
+METRO = {
+    &#x27;İçərişəhər&#x27;: [(&#x27;Sahil&#x27;, 3)],
+    &#x27;Sahil&#x27;: [(&#x27;İçərişəhər&#x27;, 3), (&#x27;28 May&#x27;, 4)],
+    &#x27;28 May&#x27;: [(&#x27;Sahil&#x27;, 4), (&#x27;Gənclik&#x27;, 3), (&#x27;Nizami Gəncəvi&#x27;, 4)],
+    &#x27;Gənclik&#x27;: [(&#x27;28 May&#x27;, 3), (&#x27;Nəriman Nərimanov&#x27;, 4)],
+    &#x27;Nəriman Nərimanov&#x27;: [(&#x27;Gənclik&#x27;, 4), (&#x27;Ulduz&#x27;, 3), (&#x27;Bakmil&#x27;, 5)],
+    &#x27;Ulduz&#x27;: [(&#x27;Nəriman Nərimanov&#x27;, 3), (&#x27;Koroğlu&#x27;, 5)],
+    &#x27;Koroğlu&#x27;: [(&#x27;Ulduz&#x27;, 5), (&#x27;Qara Qarayev&#x27;, 3)],
+    &#x27;Qara Qarayev&#x27;: [(&#x27;Koroğlu&#x27;, 3)],
+    &#x27;Nizami Gəncəvi&#x27;: [(&#x27;28 May&#x27;, 4)],
+    &#x27;Bakmil&#x27;: [(&#x27;Nəriman Nərimanov&#x27;, 5)],
+}
+
+
+def shortest_path(graph, start, end):
+    &quot;&quot;&quot;Return (distance, path), or (infinity, []) if end is unreachable.&quot;&quot;&quot;
+    distances = dict.fromkeys(graph, inf)
+    if start not in distances or end not in distances:
+        raise ValueError(&quot;Start and end must be vertices in the graph.&quot;)
+
+    # Validate all edges before allowing an early exit at the destination.
+    for neighbors in graph.values():
+        for neighbor, weight in neighbors:
+            if neighbor not in distances or not isfinite(weight) or weight &lt; 0:
+                raise ValueError(&quot;Edges need known endpoints and finite nonnegative weights.&quot;)
+
+    distances[start] = 0
+    predecessors = {}
+    # An insertion counter breaks ties without comparing vertex labels.
+    order = count()
+    queue = [(0, next(order), start)]
+
+    while queue:
+        distance, _, station = heappop(queue)
+        if distance != distances[station]:
+            continue  # A better entry superseded this one.
+        if station == end:
+            path = [station]
+            while path[-1] != start:
+                path.append(predecessors[path[-1]])
+            return distance, path[::-1]
+
+        for neighbor, weight in graph[station]:
+            candidate = distance + weight
+            if candidate &lt; distances[neighbor]:
+                distances[neighbor] = candidate
+                predecessors[neighbor] = station
+                heappush(queue, (candidate, next(order), neighbor))
+
+    return inf, []
+
+
+if __name__ == &quot;__main__&quot;:
+    minutes, route = shortest_path(METRO, &quot;İçərişəhər&quot;, &quot;Qara Qarayev&quot;)
+    print(&quot;Route:&quot;, &quot; → &quot;.join(route))
+    print(f&quot;Total: {minutes} minutes&quot;)
+</code></pre>
+<h3>Sample run</h3><pre class="sample">Input: METRO, "İçərişəhər", "Qara Qarayev"
+Route: İçərişəhər → Sahil → 28 May → Gənclik → Nəriman Nərimanov → Ulduz → Koroğlu → Qara Qarayev
+Total: 25 minutes</pre>
+</section>
+<section id="analysis">
+<div class="eyebrow">COMPLEXITY &amp; COMPARISON</div><h2>What does the search cost?</h2>
+<p>For the supplied implementation, <var>V</var> counts vertices and <var>E</var> counts edges. It validates and initializes the graph before searching. Each scanned edge can cause at most one heap push, and there can be O(E) queued entries because updates leave older entries in the heap.</p>
+<div class="table-wrap"><table><thead><tr><th>Case</th><th>Time</th><th>Auxiliary space</th><th>Reason</th></tr></thead><tbody>
+<tr><th>Best</th><td>Θ(V + E)</td><td>Θ(V)</td><td>Start equals destination, so the search stops after the first pop. Validation still scans the input.</td></tr>
+<tr><th>Average</th><td>O(V + E log(E + 2))</td><td>O(V + E)</td><td>These are upper bounds. Expected work depends on the graph and on how early the destination is finalized.</td></tr>
+<tr><th>Worst</th><td>O(V + E log(E + 2))</td><td>O(V + E)</td><td>The search can scan the whole reachable graph and process O(E) heap entries at logarithmic cost per operation.</td></tr>
+</tbody></table></div>
+<div class="cards"><article><h3>Breadth-first search</h3><p>BFS uses a FIFO queue and finds the fewest edges in O(V + E). Use it when every connection has the same cost. This excerpt has a unique route between any pair of stations, so both algorithms find the same route here. In a network with multiple routes, a two-edge trip costing 5 + 5 minutes can lose to a three-edge trip costing 3 + 3 + 3 minutes. BFS picks the former and Dijkstra picks the latter.</p></article><article><h3>Negative edges</h3><p>Consider directed edges S → A (2), S → B (5), B → A (−4). Dijkstra can finalize A at 2, yet S → B → A costs 1. Bellman–Ford handles negative edges and can detect reachable negative cycles.</p></article><article><h3>Internet routing</h3><p>OSPF routers use Dijkstra’s algorithm to build shortest-path trees from link-state data. The resulting tree helps the router choose where to forward packets.</p></article></div>
+</section>
+<section id="quiz">
+<div class="eyebrow">SELF-CHECK</div><h2>Can you explain the route?</h2>
+<div id="questions"></div>
+</section>
+<section id="sources">
+<h2>Sources</h2><ol>
+<li>Bradley N. Miller and David L. Ranum, <cite>Problem Solving with Algorithms and Data Structures Using Python</cite>, Graphs chapter. <a href="https://runestone.academy/ns/books/published/pythonds/Graphs/DijkstrasAlgorithm.html" target="_blank" rel="noopener">Course textbook</a></li>
+<li>Python Software Foundation, <cite>heapq — Heap queue algorithm</cite>. <a href="https://docs.python.org/3/library/heapq.html" target="_blank" rel="noopener">Python documentation</a></li>
+<li>NetworkX, <cite>Dijkstra’s Algorithm</cite>. <a href="https://networkx.org/documentation/stable/reference/algorithms/shortest_paths/dijkstra.html" target="_blank" rel="noopener">Algorithm reference</a></li>
+<li>John Moy, <cite>OSPF Version 2</cite>, RFC 2328, §16.1. <a href="https://www.rfc-editor.org/rfc/rfc2328.html#section-16.1" target="_blank" rel="noopener">OSPF specification</a></li>
+</ol></section>
+</main>
+<footer>Orkhan Kazimli · DSA Research Project</footer>
+</body>
+</html>
