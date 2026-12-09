@@ -1,4 +1,4 @@
-# AI-assisted reference implementation. Review and explain each line before presentation.
+# AI-assisted implementation.
 from heapq import heappop, heappush
 from itertools import count
 from math import inf, isfinite
@@ -23,7 +23,7 @@ def shortest_path(graph, start, end):
     if start not in distances or end not in distances:
         raise ValueError("Start and end must be vertices in the graph.")
 
-    # Validate all edges before allowing an early exit at the destination.
+    # Bütün bağlantıların çəkisini yoxla.
     for neighbors in graph.values():
         for neighbor, weight in neighbors:
             if neighbor not in distances or not isfinite(weight) or weight < 0:
@@ -31,14 +31,14 @@ def shortest_path(graph, start, end):
 
     distances[start] = 0
     predecessors = {}
-    # An insertion counter breaks ties without comparing vertex labels.
+    # Bərabər məsafələrdə əlavə edilmə sırasını qoru.
     order = count()
     queue = [(0, next(order), start)]
 
     while queue:
         distance, _, station = heappop(queue)
         if distance != distances[station]:
-            continue  # A better entry superseded this one.
+            continue
         if station == end:
             path = [station]
             while path[-1] != start:

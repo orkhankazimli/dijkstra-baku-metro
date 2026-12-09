@@ -1,4 +1,4 @@
-// AI-assisted simulator and quiz. The Python file contains the heap implementation.
+// AI-assisted simulator and quiz.
 const stations = [
   ["İçərişəhər", 103, 390],
   ["Sahil", 206, 321],
@@ -59,7 +59,7 @@ function trace(start, end) {
       if (improves) {
         distances[neighbor] = candidate;
         predecessors[neighbor] = current;
-        // A stable sort keeps the same insertion-order tie-break as the Python heap.
+        // Bərabər məsafələrdə əlavə edilmə sırasını qoru.
         queue.push([candidate, neighbor]);
         queue.sort((first, second) => first[0] - second[0]);
       }
